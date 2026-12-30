@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#0a0a0a"/>
+  <rect x="0" y="0" width="200" height="200" fill="none" stroke="#FF6B9D22" stroke-width="2"/>
+  <path d="M100,160 C40,120 40,70 75,55 C90,48 100,60 100,75 C100,60 110,48 125,55 C160,70 160,120 100,160 Z" fill="none" stroke="#FF6B9D" stroke-width="6"/>
+  <text x="100" y="190" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#555" letter-spacing="2">SL-08</text>
+</svg>

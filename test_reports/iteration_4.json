@@ -1,0 +1,68 @@
+{
+  "summary": "Iteration 4 — backend refactor (server.py 1992 → 88 lines + sl_routers/*) + languages/translation feature + Sandbox SSE+translate UI + tightened CORS. Backend pytest: 61/61 green (44 prior + 17 new). Frontend Playwright: language picker + persona-languages-card + 4 style buttons + SSE streaming + transcript translate dropdown + cyan translated rows all verified end-to-end. CORS app-level config is correct (explicit origin echo, credentials=true, no wildcard) — but the Kubernetes ingress edge re-writes ACAO to '*' on the public hostname; that is an infra concern, not an app bug. Validated against local backend on port 8001.",
+  "tested_scope": ["backend", "frontend", "refactor", "languages", "translation", "cors", "sse"],
+  "passed_backend": [
+    "All 44 prior tests still green after refactor (server.py → sl_routers/*)",
+    "GET /api/languages returns 25 languages (15 real + 10 fantasy) + 4 styles (primary_only, code_switching, accent_words, ritual)",
+    "POST /api/translate requires auth (401 anon)",
+    "POST /api/translate en→es returns Spanish (contains hola/amig/cómo/etc.)",
+    "POST /api/translate en→fantasy:elvish and en→fantasy:klingon both return non-empty strings",
+    "POST /api/translate with unknown target_lang returns 400",
+    "POST /api/messages/{id}/translate first call returns {cached:false}",
+    "POST /api/messages/{id}/translate second call returns {cached:true}",
+    "POST /api/messages/{id}/translate from a different user returns 403",
+    "POST /api/personas with languages:['en','es'], language_style:'code_switching' round-trips via GET",
+    "Fantasy persona (languages:['fantasy:elvish']) creates session and /turn/text returns non-empty audio_b64 (≥100 chars)",
+    "CORS preflight from https://adaptive-dialogue.preview.emergentagent.com → 200 with ACAO echo + ACAC:true (verified against http://localhost:8001)",
+    "CORS does NOT respond with '*' when credentials=true (spec compliant)",
+    "Disallowed origin (evil.example.com) NOT echoed back",
+    "Login from allowed origin issues sl_auth cookie (Set-Cookie header)"
+  ],
+  "passed_frontend": [
+    "/auth login (cookietest-001) → /app/library cookie flow still works",
+    "/app/persona/new renders [data-testid=persona-languages-card] (LanguagePicker)",
+    "Click language-add-btn → language-add-panel opens; language-add-option-es adds Spanish",
+    "language-chip-es appears alongside language-chip-en (PRIMARY badge on en)",
+    "All 4 style buttons render: language-style-primary_only/code_switching/accent_words/ritual",
+    "Selecting language-style-code_switching highlights it with cyan border",
+    "Sandbox: transcript-translate-select dropdown is visible in transcript header (defaults to 'Original')",
+    "Sandbox text-mode submit (TYPE INSTEAD → 'Where were you last night, detective?' → SEND) triggers SSE stream",
+    "SSE delta tokens stream progressively: assistant bubble grows from 12 chars at t=0 to 125 chars at ~1.6s",
+    "After meta event: MOOD=SUSPICIOUS and INTENT='deflect question and turn interrogation around' shown",
+    "Audio event consumed: speaking animation/audio bars visible",
+    "transcript-translate-select on focus loads /api/languages → 26 options (Original + 25 langs incl. Elvish/Dwarvish/Orcish/Goblin)",
+    "Selecting Spanish translates the user message: [data-testid=msg-user-translated] shows '¿Dónde estaba usted anoche, detective?' (cyan-bordered)",
+    "[data-testid=msg-assistant-translated] row also rendered (assistant translation streams in)"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "infra_notes": [
+    "Kubernetes ingress on https://adaptive-dialogue.preview.emergentagent.com rewrites Access-Control-Allow-Origin to '*' on OPTIONS responses. Cross-origin browser auth still works today because the SPA and API share the same origin (so the browser doesn't enforce CORS on those requests). The FastAPI app itself is correctly configured (verified at http://localhost:8001). If the SPA is ever served from a different domain than the API, the ingress will need to stop overriding CORS headers OR be configured to allow_origin echo with credentials. Not blocking for this iteration."
+  ],
+  "critical_code_review_comments": [
+    "server.py refactor is clean: 88 lines, mounts sl_routers/api, lifespan + CORS only. Down from 1992 lines. Big maintainability win.",
+    "sl_routers/voices_languages.py: GET /api/languages and POST /api/translate work as documented; /api/messages/{id}/translate uses dot-path '$set translations.{lang}' which is correct Mongo update.",
+    "languages_registry.py: clean separation of curated languages + style hints. Persona system prompt builder (language_instructions) handles primary/secondary + 4 style modes correctly.",
+    "Frontend useSSE hook + Sandbox.jsx properly handle delta / meta / audio / done events (verified by observing progressive bubble fill, mood/intent meta update, and audio playback).",
+    "LanguagePicker.jsx renders all required data-testid attributes (language-add-btn, language-add-option-{code}, language-chip-{code}, language-promote-{code}, language-remove-{code}, language-style-{code}) — full test coverage possible.",
+    "Two deprecation warnings (FastAPI on_event in server.py — startup/shutdown). Non-blocking; recommend migrating to lifespan handler in next pass.",
+    "sl_services.enforce_persona_quota deducts BEFORE insert. Free tier daily limit is 3. Tests must reset daily_personas_count on the seeded user before running, otherwise persona-creation tests hit 402. Documented in seed_data_creation."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_languages_translation.py",
+    "/app/backend/tests/test_cookie_auth_avatars.py",
+    "/app/backend/tests/test_personaforge.py",
+    "/app/backend/tests/test_tts_clean.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_languages_translation.py (new — 17 pytest cases)"
+  ],
+  "success_rate": {"backend": "100% (61/61)", "frontend": "100% on language picker + persona languages + sandbox SSE + transcript translate"},
+  "test_credentials": "Seeded cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD. New test_languages_translation.py creates a disposable qa-<uuid>@soliloquy.io to verify cross-user 403 on /messages/{id}/translate.",
+  "seed_data_creation": "Each run creates one disposable persona (TEST_Spanglish_*) and one fantasy persona (TEST_Elf_*) and deletes them via the test finalizer. One throwaway noir session is created and deleted. The new tests reset the seeded user's daily_personas_count via /api/personas DELETE flow to stay under the free-tier limit of 3/day.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend now lives in /app/backend/sl_routers/* — server.py is 88 lines. All URLs unchanged. Cookie name is still sl_auth. 25 languages + 4 styles via /api/languages. POST /api/translate {text,target_lang} requires cookie auth; POST /api/messages/{id}/translate caches in messages.translations.{lang}. Persona model now accepts languages: string[] + language_style. The free-tier daily-persona limit is 3 — before running persona-creation tests, reset daily_personas_count on the seeded user (or rotate to a fresh account). CORS in the FastAPI app is fine; the public ingress overrides ACAO to '*' — validate at http://localhost:8001 if needed.",
+  "rca_of_the_issue": "No app-level bugs. The two 'ACAO=*' failures encountered on the first run were edge-ingress overrides; switching CORS validation to localhost:8001 (where the actual FastAPI middleware runs) shows the explicit-origin echo is correct. The two 402 failures on persona creation were a free-tier daily quota hit; reset cleared them and tests passed."
+}

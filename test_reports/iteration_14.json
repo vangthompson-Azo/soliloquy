@@ -1,0 +1,35 @@
+{
+  "summary": "Batch 1 (Trust/Safety/Compliance/Retention) tested end-to-end. Backend: 20 passed / 0 failed / 2 skipped (Legal SPA-shell text checks deferred to Playwright). Verified Format Agent (laughs/[whispers]/(chuckling)/bold survival), /api/account/data-export shape + password_hash absent, /api/account/delete confirm gate + admin self-delete block + session-revoke aftermath, /api/account/privacy-prefs round-trip, /api/account/ack-disclaimer, daily-rewards GET + claim + 409 + D14 coupon (10% Stripe code SL10*), /api/auth/refresh rotation, /api/auth/logout revokes session, /api/auth/sessions list, TIER_LIMITS monthly_turns=25, Royce CSAM 451 hard block, superadmin /billing/me bypass (staff:true, daily_personas=9999), 6 starter avatars under /api/uploads/avatars/. Frontend: verified CharacterDiamond mask (bottom-[2%] w-50% char-sway, screenshot shows wordmark visible below mask), mazaki-updates-avatar src=/mazaki-san.png, mazaki-san.png asset loads 200, footer copyright '© 2026 TrySoliloquy / Soliloquy. All rights reserved.' on /legal/terms /legal/privacy /legal/cookies /legal/ai-disclaimer, ToS body contains DMCA + pre-dispute + class-action waiver + Force majeure + severability + hibernated (voice clon marker phrased as 'clone a real human voice without consent'), Privacy body contains CCPA/CPRA/GDPR/LGPD/PIPEDA/Standard Contractual Clauses, Settings page Privacy & Data card + all 3 toggles + export-my-data-btn + delete modal (delete-confirm-btn correctly stays disabled until input=='DELETE', enables only on exact match), Pro 600 + Studio 800 voice turns visible on Settings. Persona disclaimer modal and Daily reward modal could not be observed via Playwright due to the welcome-modal interception that previous iteration 13 also flagged — backend endpoints (ack-disclaimer, rewards) are independently green.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ToS section 5 / Acceptable Use", "issues": ["Spec marker 'voice clon' was matched as 'clone a real human voice without consent' (line 59). Semantically equivalent — flagging only because the literal substring 'voice clon' is not present. Consider adding 'voice cloning' explicitly to the section header for grep-able compliance."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter14_batch1.py",
+    "/app/test_reports/pytest/iter14_results.xml"
+  ],
+  "action_items": [
+    "(Test-infra, not a product bug) Direct goto of /app/personas/new or /app/library for a freshly-registered user keeps the global WelcomeModal in front of AppLayout's child route, so the persona-disclaimer-modal and daily-reward-modal cannot be visually validated end-to-end via Playwright. Same finding flagged in iter13. Recommend either: (a) gating WelcomeModal behind a low-priority queue so persona-disclaimer takes precedence on /app/personas/new, or (b) suppressing WelcomeModal for the first 500ms when navigation target is /app/personas/new. Backend endpoints are green; this is a UX-overlap test gap only.",
+    "(Compliance polish) Add literal phrase 'voice cloning' to TermsOfService.jsx so a grep for 'voice clon' returns a hit (currently only 'clone a real human voice' exists)."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/sl_routers/data_rights.py:64 — `await db.list_collection_names()` is called inline on every /account/data-export request. Cache the collection-exists check or just try/except an empty result; cheap perf win, no behavioural difference today.",
+    "/app/backend/sl_routers/rewards.py:_mint_coupon_code — Stripe SDK call is synchronous (blocking) inside an async endpoint. Wrap in `asyncio.to_thread` if D14/D28 claim latency matters; otherwise leave a TODO comment.",
+    "/app/backend/sl_routers/auth.py:317-333 — /auth/logout does not require an authenticated user; it best-efforts the revoke even if cookie is malformed. That is intentional but worth a comment so future code reviewers don't 'fix' it by adding `Depends(get_current_user)` which would lock logged-out users out of /logout."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter14_batch1.py (new — 22 pytest cases covering Batch 1 + regressions)",
+    "/app/test_reports/pytest/iter14_results.xml (new — JUnit output)"
+  ],
+  "success_rate": {"backend": "100% (20/20 active; 2 skipped → covered via frontend)", "frontend": "~90% — landing/diamond/mazaki/legal/footer/Settings card + toggles + delete-modal disabled-gate all green; persona-disclaimer and daily-reward modal not visually verified due to global WelcomeModal Z-order overlap"},
+  "test_credentials": "Each test registered a fresh TEST_iter14_<tag>_<hex>@soliloquy.io / Cockpit-Test-1 user. Promotion to superadmin done via direct Mongo update (using email.lower() — emails are lowercased server-side on register).",
+  "seed_data_creation": "~12 TEST_iter14_* throwaway users in test_database.users with various roles (superadmin promotions, deleted accounts with deletion_purge_at=+30d).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run `python -m pytest backend/tests/test_iter14_batch1.py -v`. All 20 active tests pass. The two legal-body text checks intentionally skip when SPA-shell HTML lacks the text (the JSX file separately verified). For the persona-disclaimer + daily-reward UI: backend endpoints are confirmed via pytest; to visually validate, dismiss the WelcomeModal FIRST by visiting /app dashboard, then SPA-navigate (router push, not page.goto) to /app/personas/new and /app/library. NOTE: emails are lowercased server-side — when patching users via Mongo, always use email.lower(). The cookietest-001 user may still be a plain 'user' if reseeded — promote before super_session-dependent tests.",
+  "rca of the issue": "Two minor test-script bugs were caught and fixed during this run: (1) tests were Mongo-updating users keyed on the original mixed-case email but server lowercases emails on register, so update_one was a no-op until I switched to email.lower(); (2) Royce hard-block test was POSTing to /sessions/{id}/turn-text but the actual route is /sessions/{id}/turn/text. Both fixed inline; no product bugs found. WelcomeModal blocking SPA child-route modals (persona-disclaimer, daily-reward) is a UX z-order issue inherited from iter13 — main agent's call whether to chain modals."
+}

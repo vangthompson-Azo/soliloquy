@@ -1,0 +1,55 @@
+{
+  "summary": "Iteration 5 — verified the *breathes heavily* TTS-sanitizer regression fix + StageDirection transcript component. Backend pytest: 74/74 (70 prior + 4 new integration cases). Frontend Playwright: full SSE flow exercised end-to-end on noir detective starter — assistant bubble shows only spoken dialogue (no asterisks/brackets), single-word 'chuckle' stayed inline (voiced), multi-word actions ('lights cigarette, exhales smoke slowly', 'taps ash into tray') rendered as cinematic stage-direction-block with cyan hairline corner brackets and stage-direction-N lines. Bug fix is fully shipped.",
+  "tested_scope": ["backend", "frontend", "sanitizer-regression", "sse-actions", "stage-direction-ui"],
+  "passed_backend": [
+    "test_tts_clean.py — 20/20 green (incl. *breathes heavily*, *sighs heavily*, *shouts angrily*, extract_actions ordering)",
+    "test_actions_integration.py (new) — 4/4 green",
+    "  - POST /api/sessions/{id}/turn/text returns MessageOut with actions: list[str], no '*' or '[' in items, audio_b64 ≥ 100 chars",
+    "  - GET /api/sessions/{id}/messages assistant rows include 'actions' field",
+    "  - LEGACY message inserted directly in Mongo without 'actions' → API computes on-the-fly via _attach_actions (returned 'breathes heavily' + 'lights a cigarette')",
+    "  - POST /api/sessions/{id}/turn/stream last 'done' SSE event contains 'actions' array",
+    "All 50 regression tests (cookie auth + avatars + personaforge + languages/translation) still green after reset of quotas"
+  ],
+  "passed_frontend": [
+    "Login (cookietest-001) → /app/library cookie flow OK",
+    "[data-testid=persona-launch-starter-noir-detective] launches sandbox session",
+    "[data-testid=sandbox-text-mode-btn] toggles text mode (note: review-request said 'text-mode-toggle' but real testid is 'sandbox-text-mode-btn')",
+    "Sending 'I have nothing more to say to you, detective.' triggers SSE: meta event (MOOD=DISMISSIVE, 35% drift, intent=apply pressure before they walk), text deltas, audio event",
+    "After SSE completes: [data-testid=stage-direction-block] renders with [data-testid=stage-direction-0] and stage-direction-1 inside it",
+    "Stage direction content: '// lights cigarette, exhales smoke slowly' and '// taps ash into tray' — exactly the multi-word actions that previously would have been read aloud",
+    "Assistant bubble text contains ONLY 'chuckle That's what they all say…' — no '*' and no '[' / ']' (verified via document.querySelector evaluation)",
+    "Single-word vocalization 'chuckle' correctly stayed inline as spoken text",
+    "Transcript-translate-select dropdown still present (defaults to Original) — regression from iter 4 holds"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sandbox transcript", "issues": ["StageDirection block uses dim cyan (#00E5FFcc) text on near-black — readable but a hair dim; intentional cinematic look. No action needed."]}
+    ]
+  },
+  "critical_code_review_comments": [
+    "extract_actions() and JS port match exactly — same VOCAL_KEYWORDS set, same single-word-only rule, same order-preserving extraction. Verified by side-by-side regex behavior.",
+    "_attach_actions() in sl_routers/sessions.py is idempotent and only computes when 'actions' is missing — safe for both legacy and new rows.",
+    "Frontend Sandbox.jsx correctly re-extracts on render (line 432) and also handles translated text (line 437) — translated rows get their own StageDirection block.",
+    "Review request mentions data-testid='text-mode-toggle' but the actual implementation uses 'sandbox-text-mode-btn'. Worth aligning the docs or the testid for future test scripts. Not a bug.",
+    "Two FastAPI on_event deprecation warnings persist from iter 4 (server.py startup/shutdown) — non-blocking.",
+    "Free-tier daily-persona limit (3) + monthly-turn limit are still tripping regression tests on second run. Test_finalizer doesn't reset quota. Recommend either (a) adding a pytest fixture that resets daily_personas_count and monthly_turns_used on the seeded user before TestPersonaLanguages/TestTtsTurnText, or (b) bumping the seeded test user to Pro tier. Iteration 4 already flagged this — still not addressed."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_tts_clean.py",
+    "/app/backend/tests/test_actions_integration.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_actions_integration.py (new — 4 integration cases for actions exposure: turn/text, messages, legacy, SSE done)"
+  ],
+  "success_rate": {"backend": "100% (74/74 after quota reset)", "frontend": "100% on the new stage-direction flow"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Each test_actions_integration run creates 2 ephemeral noir sessions (one for turn/text checks, one for SSE) and deletes them via session DELETE in finally. One legacy message doc is inserted into Mongo and deleted in finally. No persistent state changes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The bug 'character says breathes heavily aloud instead of breathing heavily' is FIXED and verified e2e. extract_actions() is the source of truth; _attach_actions() retrofits legacy DB rows; frontend extractActions.js + StageDirection.jsx mirror this on screen. data-testid surface: stage-direction-block (the cyan-framed centered container), stage-direction-N (each action line), stage-direction-inline (small chip variant — not currently used in Sandbox.jsx but available). Real text-mode toggle testid is 'sandbox-text-mode-btn' not 'text-mode-toggle'. Quota reset SQL: db.users.update_many({}, {'$set':{'daily_personas_count':0,'monthly_turns_used':0}}) — needed before persona/turn-intensive regression runs.",
+  "rca_of_the_issue": "Original bug: TTS sanitizer used a lenient rule that kept any *asterisk* block voiced if its first word was in VOCAL_KEYWORDS — so *breathes heavily* was passed straight to OpenAI TTS, which then literally said 'breathes heavily'. Fix: _is_vocalization() now returns True only when there is exactly ONE word inside the asterisks AND that word is in the keyword set (or looks like onomatopoeia). All multi-word *…* blocks are now extracted to the actions list and stripped from the spoken text. Brackets and parens were already actions. The StageDirection.jsx component then renders these actions in a cinematic centered block so the operator still sees the persona's physical theatre, just doesn't hear it spoken."
+}

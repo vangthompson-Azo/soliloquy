@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 15 — Streaming TTS (/voice/stream), SSE turn/stream w/o inline audio, Guardrail Agent (fire-and-forget), turn/audio regression, and Absence scheduler. Backend pytest: 9/9 PASSED in 76s. Frontend: Sandbox mounts cleanly for Rourke Vance (starter-noir-detective, voice=onyx), persona name + mic-meter + sandbox-record-btn ('Push to talk') + text-mode-btn all render, no React error boundary tripped during text-mode submit. Found + fixed one real backend bug: turn_audio leaked Mongo `_id` ObjectId into the JSON response (500 'ObjectId object is not iterable'); patched sl_routers/sessions.py to pop `_id` from both user_msg and asst_msg before returning, matching the pattern used by turn_text.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/sessions/{id}/turn/audio", "issue": "Returned 500 'ObjectId is not iterable' because the dict response contained Mongo's auto-injected `_id` after insert_one. FIXED in sl_routers/sessions.py (pop _id from both user_msg and asst_msg copies before return). Re-tested green."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Sandbox text-mode submit → SSE stream → streamed-audio playback",
+        "issue": "Could not observe the mic-meter label flipping to 'AI SPEAKING — TAP TO INTERRUPT' or the record-btn label flipping to 'Interrupt & talk' during the 16s polling window after Send. Browser console showed transient 429 (rate-limit) and 502 errors which likely throttled the streaming path during this run (prior pytest run had just consumed quota on the same account). No React error boundary was tripped and the UI elements themselves are correctly wired (verified in source: lines 367/463/495 of Sandbox.jsx). Recommend a fresh quota/test account for re-verification — NOT a code defect.",
+        "affected_selectors": ["[data-testid=mic-meter-label]", "[data-testid=sandbox-record-btn]"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter15_streaming_guardrail.py",
+    "/app/test_reports/pytest/iter15_results.xml"
+  ],
+  "action_items": [
+    "(Already fixed by testing agent — please review) /app/backend/sl_routers/sessions.py turn_audio response now pops `_id` from user_msg + asst_msg before returning. Without this patch, the endpoint returns HTTP 500 on every call once the inserted dict is reused. Same pattern exists elsewhere (turn_text already had it) — consider a small _strip_mongo_id helper to DRY this up across endpoints.",
+    "(Optional re-verify) The 'AI SPEAKING — TAP TO INTERRUPT' mic-meter transition + 'Interrupt & talk' button label could not be visually observed in this run due to transient 429/502 from rate limits. The code path itself is intact (Sandbox.jsx wires `streamMp3` on the `done` event with onStart/onEnd/onError that flip aiStreaming, and aiSpeaking = playing || aiStreaming). Suggest re-running Playwright on a fresh user (qa-operator-001 or a TEST_ register) when the preview LLM quota isn't pressed."
+  ],
+  "critical_code_review_comments": [
+    "sl_routers/sessions.py — Three endpoints (turn_text, turn_audio, turn_stream) duplicate the same 'compose asst_msg dict → insert_one → return' pattern with subtle differences in how _id is stripped (turn_text uses .pop after a manual strip, turn_audio FORGOT to strip — now fixed, turn_stream returns SSE so no risk). Extract a tiny helper like `_persist_message(doc) -> doc_without_id` to prevent regressions.",
+    "sl_routers/sessions.py:_run_guardrail_async — Catches every exception with bare `except Exception`. Good defensive posture for a fire-and-forget task, but consider logging a counter/metric so silent guardrail-degradation is visible to operators.",
+    "sl_services.py:synthesize_stream — Comment in routing PRD claims 16KB slices; if OpenAI SDK doesn't expose true streaming, the helper effectively returns a full MP3 then re-slices. This is documented as known-limit in the spec so not a bug — but the inline docstring inside synthesize_stream should make this explicit so future devs don't try to optimize first-byte latency further without changing the upstream SDK contract."
+  ],
+  "updated_files": [
+    "/app/backend/sl_routers/sessions.py (turn_audio: pop _id from user_msg + asst_msg before return — bug fix)",
+    "/app/backend/tests/test_iter15_streaming_guardrail.py (new — 9 pytest cases)",
+    "/app/test_reports/pytest/iter15_results.xml (new — JUnit output)"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "~70% — Sandbox mounts + text-mode + send all green; AI SPEAKING / Interrupt label transition not visually observed due to 429/502 throttling during this run"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD used throughout. The pre-seeded user is on a free tier with limited turn quota — back-to-back pytest + Playwright in the same minute can trip 429.",
+  "seed_data_creation": "One throwaway session per test run on cookietest-001. No new users created. ~6 assistant messages now carry drift_score on test_database.messages (background guardrail wrote them).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run `python -m pytest backend/tests/test_iter15_streaming_guardrail.py -v` — all 9 pass in ~75s. The absence scheduler returns counters keyed as `skipped_cooldown`/`skipped_optout`/`skipped_banned`/`skipped_unverified` (NOT a single `skipped`) — test asserts the union shape. Voice-stream MP3 is verified via 0xFF sync frame; persona starter-noir-detective is the OpenAI-voice (onyx) baseline. For frontend re-verify of the 'Interrupt & talk' state transition, register a fresh TEST_ user to avoid the 429 throttle, push-to-text once, then poll [data-testid=mic-meter-label] for 'AI SPEAKING — TAP TO INTERRUPT' over ~20s. Don't open more than one Sandbox session per second on the same account.",
+  "rca of the issue": "turn_audio 500 bug RCA: motor's `insert_one(doc)` mutates the dict to attach the BSON `_id`. turn_text correctly does `asst_msg.pop('_id', None)` after insert and returns via `MessageOut(**asst_msg)` (Pydantic would drop unknown fields anyway). turn_audio instead returns a plain dict `{'user_message': {**user_msg}, 'assistant_message': out_asst}` — spreading the dict copies the `_id` ObjectId. FastAPI's jsonable_encoder then crashes with 'ObjectId is not iterable'. FIX: pop `_id` from both user_msg and asst_msg copies prior to return. Verified with regression test which replays a previously-stored audio_b64 as the multipart upload — endpoint now returns 200 with assistant_message.audio_b64 populated."
+}

@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 17 — Final batch (P0 TTS fix + P1 presets + P2 tags/mature/export/polish/avatar-upload + community reports + Hannah/Mazaki retention). Backend: full regression 49/49 PASS across test_iter15/16/17/18 (91s). Critical P0 cases test_format_agent_strips_bare_gag, test_format_agent_preserves_elevenlabs_audio_tags, test_system_prompt_includes_per_provider_tts_guidance all green. Community-report admin gate verified live via curl with throwaway free user — non-admin gets 403 'Admin only' on GET /admin/persona-reports. Frontend: landing page CONFIRMED retains both `// CHANNEL UPDATE · FROM HANNAH` and `// ROADMAP CHANNEL · FROM MAZAKI-SAN` panels (verified by innerText scan + screenshot). PersonaEditor at /app/persona/new shows persona-presets-card with all 8 preset tiles; clicking persona-preset-noir-detective correctly populates persona-name-input='Noir Detective' and persona-archetype-input='1940s private investigator'. persona-tags-card/persona-tags-input, persona-mature-card/persona-nsfw-checkbox/persona-genre-select, and the pre-existing persona-daw-pro-card + persona-daw-studio-card all coexist (new cards did not displace existing ones). Sandbox at /app/sandbox/{id}: sandbox-text-mode-btn switches to text mode, the text-form container has max-w-3xl (2 wrappers detected), sandbox-polish-btn is correctly disabled when input is empty and enabled with text — clicking it invoked Claude Haiku and replaced the messy input with a polished version within ~3s. sandbox-export-md-btn and sandbox-export-pdf-btn render in the session header and are correctly disabled when messages.length===0. Settings AvatarPicker shows the 3rd tab (data-testid=avatar-mode-upload) — clicking it reveals data-testid=avatar-upload-input (file input visible).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter18_final_batch.py",
+    "/app/backend/tests/test_iter15_streaming_guardrail.py",
+    "/app/backend/tests/test_iter16_studio_fx.py",
+    "/app/backend/tests/test_iter17_pricing.py",
+    "/app/test_reports/pytest/iter18_full_regression.xml"
+  ],
+  "action_items": [
+    "(Doc nit, NOT a bug) Review request mentions `data-testid=avatar-mode-presets` (plural) but the actual testid in AvatarPicker.jsx line 116 is `avatar-mode-preset` (singular). Both Upload and Generate testids match the spec; only the Preset tab differs in the docs vs code. Suggest aligning the documentation or renaming the testid for consistency before downstream tests reference the plural form.",
+    "(Awareness) persona-tags-chips is conditionally rendered only when form.tags.length>0 (PersonaEditor.jsx line 439). This is correct behavior — chip container is hidden when no tags exist. Tests should not assume the testid is present before adding at least one tag.",
+    "(Awareness) cookietest-001@soliloquy.io is still staff:true, so PersonaEditor.jsx line 80 auto-promotes the user to Studio tier. To exercise FREE-tier locked Studio FX UI, register a throwaway TEST_ user via POST /api/auth/register (already documented in /app/memory/test_credentials.md)."
+  ],
+  "critical_code_review_comments": [
+    "sl_format_agent.py — `_ELEVEN_AUDIO_TAGS` whitelist + `_BARE_VOCAL_PATTERN` brute-strip regex are wired correctly. Bare 'Gag.' is stripped on both providers (test_format_agent_strips_bare_gag PASS), [gasps]/[laughs] survive on ElevenLabs path (test_format_agent_preserves_elevenlabs_audio_tags PASS), system prompt emits per-provider guidance (test_system_prompt_includes_per_provider_tts_guidance PASS).",
+    "sl_routers/community.py — admin-only gate at lines 217 and 234 correctly enforces (`user.get('role') not in ('admin','superadmin') and not is_staff(user)` → 403). Verified live: non-admin throwaway user gets 403 'Admin only'. Report endpoint POST /public/personas/{id}/report covered by test_persona_report_filed_and_listable (PASS).",
+    "PersonaEditor.jsx — Tags card (line 430) and Mature card (line 459) are positioned correctly without displacing the existing DAW Pro/Studio FX cards. The preset click handler successfully fills name + archetype from the archetype payload dict.",
+    "Sandbox.jsx — Polish button correctly disables when input empty; export buttons correctly disable when messages.length===0; max-w-3xl widening is applied as specified. Polish round-trip to Claude Haiku /api/prompt-helper completes in ~3s as advertised.",
+    "AvatarPicker.jsx — 3 tabs render (preset/upload/generate); file input correctly hidden behind tab switch; FileReader→dataURL→onChange flow uses existing materialise_avatar pipeline (no new endpoint needed)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (49/49 across iter15+iter16+iter17+iter18) + live 403 admin gate verified", "frontend": "100% — all 8 preset tiles, tags/mature cards, daw-pro/studio cards coexist, sandbox polish + export buttons + max-w-3xl + disabled-state logic all verified, avatar upload tab + file input verified, Hannah/Mazaki panels confirmed on landing"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (staff:true → auto-Studio). One throwaway TEST_admin_403_<ts>@example.com user was registered to verify the 403 admin gate; no personas attached, harmless orphan.",
+  "seed_data_creation": "One throwaway TEST_ user registered for admin-403 verification (no personas saved).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "(1) Auth route is /auth?mode=login (the /auth page defaults to register mode; query param is the cleanest way to land on the login form, the submit button is data-testid=auth-submit-btn). (2) cookietest-001 is staff:true → auto-Studio. (3) PersonaEditor route is /app/persona/new (singular). The AI disclaimer modal appears once per device; click the button containing 'I UNDERSTAND' + 'CONTINUE' to dismiss. (4) persona-tags-chips only renders when at least one tag exists. (5) AvatarPicker preset tab testid is `avatar-mode-preset` (singular), NOT the plural form mentioned in the review-request spec — review request had a doc typo. (6) The full backend regression now runs 49 tests in ~91s: test_iter15 (9) + test_iter16 (13) + test_iter17 (12) + test_iter18 (15).",
+  "rca of the issue": "No bugs to RCA — all features ship-ready. The only finding worth flagging is a doc/testid naming mismatch: review request says `avatar-mode-presets` but code uses `avatar-mode-preset` (singular). This is cosmetic and does not affect any user-facing behavior; just a heads-up for future test scripts targeting the Preset tab."
+}

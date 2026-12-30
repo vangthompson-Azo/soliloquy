@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="9" time="72.176" timestamp="2026-06-21T02:25:01.640292+00:00" hostname="agent-env-90152e39-982b-477f-96f2-ab199195c884"><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestEmailVerification" name="test_register_seeds_unverified_user_with_token" time="0.784" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestEmailVerification" name="test_verify_email_consume_token_then_reject_reuse_and_invalid" time="0.971" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestEmailVerification" name="test_resend_cooldown_429_then_ok_after_backdating" time="0.899" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestEmailVerification" name="test_resend_already_verified_returns_ok_already_verified" time="0.822" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestLoginRateLimit" name="test_eleven_failed_logins_trip_429" time="4.413" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestLoginRateLimit" name="test_success_resets_email_counter" time="33.760"><failure message="requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='adaptive-dialogue.preview.emergentagent.com', port=443): Max retries exceeded with url: /api/auth/login (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='adaptive-dialogue.preview.emergentagent.com', port=443) at 0xfef328b5bbd0&gt;, 'Connection to adaptive-dialogue.preview.emergentagent.com timed out. (connect timeout=15)'))">/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:204: in _new_conn
+    sock = connection.create_connection(
+/root/.venv/lib/python3.11/site-packages/urllib3/util/connection.py:85: in create_connection
+    raise err
+/root/.venv/lib/python3.11/site-packages/urllib3/util/connection.py:73: in create_connection
+    sock.connect(sa)
+E   TimeoutError: timed out
+
+The above exception was the direct cause of the following exception:
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:788: in urlopen
+    response = self._make_request(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:488: in _make_request
+    raise new_e
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:464: in _make_request
+    self._validate_conn(conn)
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:1106: in _validate_conn
+    conn.connect()
+/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:759: in connect
+    self.sock = sock = self._new_conn()
+                       ^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:213: in _new_conn
+    raise ConnectTimeoutError(
+E   urllib3.exceptions.ConnectTimeoutError: (&lt;HTTPSConnection(host='adaptive-dialogue.preview.emergentagent.com', port=443) at 0xfef328b5bbd0&gt;, 'Connection to adaptive-dialogue.preview.emergentagent.com timed out. (connect timeout=15)')
+
+The above exception was the direct cause of the following exception:
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:696: in send
+    resp = conn.urlopen(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:842: in urlopen
+    retries = retries.increment(
+/root/.venv/lib/python3.11/site-packages/urllib3/util/retry.py:543: in increment
+    raise MaxRetryError(_pool, url, reason) from reason  # type: ignore[arg-type]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   urllib3.exceptions.MaxRetryError: HTTPSConnectionPool(host='adaptive-dialogue.preview.emergentagent.com', port=443): Max retries exceeded with url: /api/auth/login (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='adaptive-dialogue.preview.emergentagent.com', port=443) at 0xfef328b5bbd0&gt;, 'Connection to adaptive-dialogue.preview.emergentagent.com timed out. (connect timeout=15)'))
+
+During handling of the above exception, another exception occurred:
+backend/tests/test_iter9_email_verify_ratelimit.py:245: in test_success_resets_email_counter
+    wrong = requests.post(
+/root/.venv/lib/python3.11/site-packages/requests/api.py:134: in post
+    return request("post", url, data=data, json=json, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/api.py:71: in request
+    return session.request(method=method, url=url, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:651: in request
+    resp = self.send(prep, **send_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:784: in send
+    r = adapter.send(request, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:717: in send
+    raise ConnectTimeout(e, request=request)
+E   requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='adaptive-dialogue.preview.emergentagent.com', port=443): Max retries exceeded with url: /api/auth/login (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='adaptive-dialogue.preview.emergentagent.com', port=443) at 0xfef328b5bbd0&gt;, 'Connection to adaptive-dialogue.preview.emergentagent.com timed out. (connect timeout=15)'))</failure></testcase><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestReferralCoupon" name="test_referred_user_checkout_uses_discounts_array" time="9.147" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestReferralCoupon" name="test_unreferred_user_checkout_uses_promotion_codes" time="21.132" /><testcase classname="backend.tests.test_iter9_email_verify_ratelimit.TestLifespan" name="test_startup_log_and_no_on_event_warning" time="0.001" /></testsuite></testsuites>

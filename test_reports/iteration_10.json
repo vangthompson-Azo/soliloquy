@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 10 testing: 4 legal pages, settings contact card, gmail spam deep-link, welcome→spam modal chaining, diamond logo nudge, landing footer, backend regression smoke. 1 critical bug found: global axios 401 interceptor redirects unauthenticated visitors AWAY from /legal/* pages to /auth, breaking public legal page access from emails/external links/SEO. All other features pass.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "api interceptor (frontend/src/lib/api.js)",
+        "issue": "401 response interceptor force-redirects ANY unauthenticated visit (except /auth and /) to /auth via window.location.href. This catches /legal/privacy, /legal/terms, /legal/cookies, /legal/ai-disclaimer, /verify-email, /forgot, /try, /discover, /p/:id — all of which are PUBLIC routes in App.js. The legal pages briefly render then bounce to /auth. Anyone arriving from an external link, email footer, or sitemap will be punted off the page they intended to read.",
+        "selector": "/app/frontend/src/lib/api.js:25-30",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter10_smoke.py",
+    "/app/test_reports/pytest/iter10_results.xml"
+  ],
+  "action_items": [
+    "Fix /app/frontend/src/lib/api.js 401 interceptor: extend the public-path allowlist so it does NOT redirect on /legal/*, /verify-email, /forgot, /try, /discover, /p/. One-line change: add `|| window.location.pathname.startsWith('/legal') || window.location.pathname.startsWith('/verify-email') || window.location.pathname.startsWith('/forgot') || window.location.pathname.startsWith('/try') || window.location.pathname.startsWith('/discover') || window.location.pathname.startsWith('/p/')` to the existing guard. Better: invert the logic — only redirect when on a /app/* path."
+  ],
+  "critical_code_review_comments": [
+    "api.js 401 interceptor uses a deny-list (only exempts /auth and exact /). For a SPA with many public routes (legal pages, /try, /discover, /p/:id, /verify-email, /forgot), an allow-list keyed off /app/* would be safer. The current code WILL fire `window.location.href='/auth'` for legal-page visitors as soon as the auth-context /auth/me probe returns 401.",
+    "WelcomeModal sessionStorage gate is per-user-id-per-session — correct. SpamWarningModal localStorage gate cleared on dismiss — correct.",
+    "spam-warning-gmail-link href is hard-coded; consider extracting the search query to a constant alongside the support email for future renames."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter10_smoke.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (5/5)",
+    "frontend": "86% (6/7 — legal pages render correctly but get bounced by 401 interceptor for anonymous visitors)"
+  },
+  "test_credentials": "Seeded: cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD. Fresh users created during test: test-iter10-<ts>@gmail.com and test-iter10-<ts>@protonmail.com (left in DB).",
+  "seed_data_creation": "Two throwaway accounts created during signup flow tests; not cleaned up (no DELETE user endpoint).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All testid contracts for iter10 are verified. Concrete pass list: landing-footer + 5 footer-link-* hrefs, diamond-logo classes (bottom-[14%]+w-[54%]), settings-contact-card with settings-contact-email mailto, settings-contact-discord clipboard='Azodan' confirmed via navigator.clipboard, settings-link-{privacy,terms,cookies,ai} routes, welcome→spam chaining via sl-welcome-dismissed CustomEvent, gmail conditional (visible only for @gmail.com), reload state persistence. Backend regression: /auth/me, /personas, /account/referral, /billing/me, email-verification token-from-DB flow all pass for both seeded user and fresh registrations.",
+  "rca of the issue": {
+    "bug": "Unauthenticated visitors are redirected away from /legal/* pages to /auth.",
+    "reproduction": "1) Open a private browsing window. 2) Navigate directly to https://adaptive-dialogue.preview.emergentagent.com/legal/privacy. 3) Page renders for ~200-500ms, then auto-navigates to /auth.",
+    "root_cause": "On boot, AuthContext calls GET /api/auth/me. With no cookie, backend returns 401. The shared axios interceptor at /app/frontend/src/lib/api.js lines 25-30 then runs `if (!window.location.pathname.startsWith('/auth') && window.location.pathname !== '/') { window.location.href = '/auth'; }` — sending /legal/privacy visitors to /auth.",
+    "mitigation": "Either (a) allow-list public routes in the interceptor: ['/auth','/','/legal','/verify-email','/forgot','/try','/discover','/p/'], OR (b) flip the logic so the redirect ONLY runs when pathname.startsWith('/app/'). Option (b) is more robust against future public routes. Change is a few lines in api.js, no backend impact."
+  }
+}

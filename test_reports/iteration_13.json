@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 13 P1 features tested. Backend: 21/21 pytest pass — sitemap dynamic + static + robots, multi-channel updates (mazaki/hannah POST + filter + back-compat + invalid 400), marketplace genre + nsfw filters + free-user gating + 18+ confirm endpoint, regenerated starters (avatars hydrated + meaty objectives + admin regen 403/skip), DAW Pro PersonaIn fields (mixer_eq_low/mid/high/compressor/deesser round-trip + defaults), genre + is_nsfw fields, plus regressions (Royce CSAM hard 451, /billing/me staff:true). Frontend: landing CharacterDiamond verified (Soliloquy mask z-40 + w-48% + char-sway + char-bounce-inner; Hannah/Gentleman/Geisha still char-float). Mazaki + Hannah landing panels both render. Marketplace UI verified end-to-end: SFW/NSFW row, all 8 genre chips, fantasy filter surfaces Sylvaen, NSFW tab as superadmin bypasses age-gate (staff bypass). One CRITICAL build error was discovered and fixed by the testing agent (see action items).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Marketplace.jsx",
+        "issue": "Build/compile error blocked entire frontend (Compiled with problems overlay). `Mask` icon was imported from @phosphor-icons/react but the package only exports `MaskHappy`/`MaskSad`. Testing agent fixed by replacing the import + drama-row `Icon: Mask` with `MaskSad`. After fix, /discover compiles and the SFW/NSFW row + 8 genre tabs render correctly.",
+        "selector": "import line 5 + GENRE_ROWS drama row in /app/frontend/src/pages/Marketplace.jsx",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter13_p1_features.py",
+    "/app/test_reports/pytest/iter13_results.xml"
+  ],
+  "action_items": [
+    "Lock the @phosphor-icons/react version in package.json or add a smoke import-check so a missing icon name doesn't ship a blank /discover. The current installed version exports MaskSad/MaskHappy but not Mask.",
+    "(Optional) Consider rendering a small empty-state illustration on /discover when the NSFW slice has 0 personas instead of a single line of caps text — right now superadmin sees only 'NO PERSONAS MATCH THIS FILTER YET.' centered on a huge dark page.",
+    "(Test infrastructure) Cookie/session was lost across page.goto in Playwright during the DAW Pro editor test — agent could not directly observe the DAW Pro card. Recommend a getMe smoke step after login + a single SPA navigation (history.pushState) rather than goto() for E2E."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/sl_routers/sitemap.py: `from xml.sax.saxutils import escape` is used for <loc> but not for <lastmod> values — fine since lastmod is generated server-side, just worth a comment.",
+    "/app/backend/sl_routers/community.py:_can_see_nsfw — duplicates a chunk of the gate logic from account.confirm_18_plus; consider one shared helper.",
+    "/app/backend/sl_routers/updates.py: invalid `channel` returns 400, but only when channel is non-empty. An empty string `?channel=` falls through to the default (Hannah). Probably intentional but worth a one-line docstring note.",
+    "Marketplace.jsx had a flat import-name typo (`Mask` instead of `MaskSad`) that took the whole /discover route down. A typecheck (ts) or an icon-existence test would have caught this pre-commit. Same risk applies to the rest of the phosphor-icons imports in the file."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter13_p1_features.py (new — 21 pytest cases)",
+    "/app/frontend/src/pages/Marketplace.jsx (Mask -> MaskSad import + drama row icon fix)"
+  ],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "~85% (landing + diamond + mazaki + hannah + marketplace SFW/NSFW + 8 genres + fantasy filter + staff bypass all verified; DAW Pro editor render not directly observed because the second SPA goto dropped the session cookie in headless, but backend round-trip is green)"},
+  "test_credentials": "Pre-seeded `cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD` was promoted to role='superadmin' via direct Mongo update at start of run (previous iteration's promotion had been reverted to plain user). Ephemeral free users registered per-test as TEST_iter13_<tag>_<hex>@soliloquy.io / Cockpit-Test-1.",
+  "seed_data_creation": "Each test creates its own throwaway personas/sessions; admin update rows are cleaned up via DELETE inside test_post_mazaki_then_hannah. ~10 TEST_iter13 users left in test_database.users.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run `python -m pytest backend/tests/test_iter13_p1_features.py -v` with REACT_APP_BACKEND_URL set. The phosphor-icons Mask -> MaskSad fix is in Marketplace.jsx — do NOT revert. The pre-seeded cookietest user MAY again be a plain `user` if the DB was re-seeded between runs; promote via `db.users.update_one({email}, {$set:{role:'superadmin'}})` before running the super_session-dependent tests. DAW Pro card was not directly Playwrighted because page.goto across the SPA dropped the session cookie in headless mode — backend mixer field round-trip is verified and the JSX is reachable, but a manual verification or a single in-tab navigation is recommended if visual confirmation is needed.",
+  "rca of the issue": "Marketplace /discover was returning a full-page CRA build overlay due to an invalid named import of `Mask` from @phosphor-icons/react. The installed version (^2.x as resolved in node_modules) only ships `MaskHappy` and `MaskSad`. CRA's webpack reports this as a hard 'not found' error, which CRA's dev server renders as a fixed-position iframe overlay covering the application. Fix: rename the import + drama row to `MaskSad`. After fix, /discover renders all 8 genre tabs + SFW/NSFW row + working fantasy filter. No data path was affected — backend marketplace API was always returning correct data; the bug was purely a frontend compile failure."
+}

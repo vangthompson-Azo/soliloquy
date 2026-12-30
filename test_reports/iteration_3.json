@@ -1,0 +1,61 @@
+{
+  "summary": "Iteration 3 — full backend + frontend regression for httpOnly cookie auth migration, persona avatars (presets + Gemini Nano Banana), advanced voice tuning, character memory, and TTS sanitizer end-to-end. 14/14 new backend pytest cases pass + 11/11 existing TTS unit tests pass. Frontend Playwright run (login → library → editor → settings → sandbox → logout) green on all critical flows.",
+  "tested_scope": ["backend", "frontend", "auth", "integration", "cookies", "avatars", "tts"],
+  "passed_backend": [
+    "POST /api/auth/register sets sl_auth cookie (httpOnly + Secure) and still returns {token, user} JSON",
+    "POST /api/auth/login sets sl_auth cookie (httpOnly + Secure) and returns {token, user}",
+    "GET /api/auth/me works with ONLY cookie (no Authorization header)",
+    "GET /api/auth/me works with Bearer fallback (Authorization: Bearer <token>)",
+    "GET /api/auth/me without any credentials returns 401",
+    "POST /api/auth/logout clears the sl_auth cookie (Max-Age=0 in Set-Cookie)",
+    "GET /api/avatars/presets returns exactly 12 preset SVG paths",
+    "/avatars/preset/1..12.svg static files all reachable through ingress with svg content-type",
+    "PUT /api/account/avatar with /avatars/preset/3.svg returns ok and is persisted on /auth/me",
+    "PUT /api/account/avatar with http://evil.com/x.png rejected with 400",
+    "POST /api/avatars/generate with noir-detective prompt returns 200 + avatar_url starting with data:image/ (>500 chars) — Gemini Nano Banana integration live",
+    "POST /api/personas with memories='Knows the user's late partner.' + stability=0.3 + style_strength=0.7 + similarity_boost=0.6 + use_speaker_boost=false — GET /api/personas/{id} round-trips all 5 fields exactly",
+    "POST /api/sessions/{id}/turn/text (starter-noir-detective) returns 200 with non-empty audio_b64 and text on assistant message — confirms TTS sanitizer pipeline runs end-to-end and ElevenLabs/OpenAI TTS audio is generated",
+    "GET /api/billing/me works under cookie-only auth",
+    "Existing test_tts_clean.py 11/11 cases still pass (stage directions stripped, *sighs* kept)"
+  ],
+  "passed_frontend": [
+    "Login at /auth with cookietest-001@soliloquy.io → server sets sl_auth (httpOnly=True, secure=True, sameSite=Lax) → user redirected to /app/library",
+    "localStorage.pf_token is null (no legacy token storage)",
+    "/api/personas fetched on /app/library renders 6 starter cards (auth via cookie only, no Authorization header in axios — withCredentials)",
+    "Browser refresh on /app/library keeps the user logged in (cookie persists)",
+    "Sign out from Settings clears sl_auth cookie and navigates back to /",
+    "/app/persona/new renders AvatarPicker (preset grid with 12 presets + Generate-w/AI tab switch works), Character Memory textarea, ElevenLabs section gated behind Studio tier",
+    "/app/settings renders settings-avatar-card with operator AvatarPicker",
+    "/app/sandbox/:id transcript shows avatar elements next to both user and assistant message rows after a text turn"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "notes_for_main_agent": [
+    "ElevenLabs sliders (stability/style_strength/similarity/speaker_boost) are correctly gated behind canUseElevenLabs (Studio tier). The seeded test user (cookietest-001) is on the free tier, so the ElevenLabs provider button is rendered disabled and the sliders don't show. This is by design and matches the spec ('when ElevenLabs is the active provider'). If you want to UI-verify the sliders rendering, either upgrade the test account in DB or temporarily relax canUseElevenLabs. The slider markup itself in PersonaEditor.jsx (lines 278–335) is correct.",
+    "CORS config in /app/backend/server.py:1944-1946 uses allow_credentials=True + allow_origins=CORS_ORIGINS.split(',') where CORS_ORIGINS='*' in backend/.env. Per CORS spec a browser will REJECT credentialed requests when the server echoes Access-Control-Allow-Origin: *. This works today only because frontend + backend share the same origin (https://adaptive-dialogue.preview.emergentagent.com) so no preflight is required and cookies are sent same-origin. If you ever deploy the SPA on a different origin from the API, you MUST set CORS_ORIGINS to an explicit list of origins (e.g. 'https://trysoliloquy.com'). Recommend tightening this before production cutover."
+  ],
+  "critical_code_review_comments": [
+    "server.py: 1992 lines — past the 700-line guideline. Strong candidate for splitting into routers/auth.py, routers/personas.py, routers/avatars.py, routers/sessions.py, services/tts.py. Not blocking but increases maintenance risk.",
+    "CORS_ORIGINS='*' + allow_credentials=True is a spec violation that will break cross-origin browser auth the moment the SPA is hosted on a different domain. Tighten via explicit CORS_ORIGINS env var.",
+    "AuthContext.jsx still caches user object in localStorage as pf_user — this is fine (non-sensitive UI cache) and the code comment explains it, but worth noting it does leak email/display_name to any JS on the page. Acceptable trade-off for first-paint UX."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_cookie_auth_avatars.py",
+    "/app/backend/tests/test_tts_clean.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_cookie_auth_avatars.py (new pytest file — 14 cases)"
+  ],
+  "success_rate": {"backend": "100% (14/14 + 11/11 TTS)", "frontend": "100% on critical cookie-auth + avatar + memory + transcript flows"},
+  "test_credentials": "Used seeded cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD from /app/memory/test_credentials.md. Auth registration test uses random qa-<uuid>@soliloquy.io to avoid polluting the seed.",
+  "seed_data_creation": "Each backend run creates one disposable account (random email) for the register test and one disposable persona (TEST_Memory_*) which is deleted in the same test. No persistent test data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Cookie name is sl_auth (httpOnly+Secure+SameSite=Lax). Backend test file /app/backend/tests/test_cookie_auth_avatars.py reads REACT_APP_BACKEND_URL from /app/frontend/.env if not in env. Auth page defaults to CREATE-ACCOUNT mode — click [data-testid='auth-mode-toggle'] (label 'Have access?') to switch to login. ElevenLabs sliders only render for Studio-tier users (canUseElevenLabs). The starter-noir-detective session + /turn/text route is the cheapest end-to-end TTS pipeline smoke (one LLM + one TTS call, ~5–8s).",
+  "rca_of_the_issue": "No regressions found. Migration from localStorage JWT to httpOnly cookies is complete and correct across all 6 auth endpoints, the AxiosClient (withCredentials), AuthContext, and the 401 interceptor."
+}

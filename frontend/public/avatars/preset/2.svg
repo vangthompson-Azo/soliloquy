@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#0a0a0a"/>
+  <rect x="0" y="0" width="200" height="200" fill="none" stroke="#FFCC0022" stroke-width="2"/>
+  <polygon points="100,40 162,150 38,150" fill="none" stroke="#FFCC00" stroke-width="6" stroke-linejoin="miter"/>
+  <text x="100" y="190" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#555" letter-spacing="2">SL-02</text>
+</svg>

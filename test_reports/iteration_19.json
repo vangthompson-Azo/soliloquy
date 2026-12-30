@@ -1,0 +1,48 @@
+{
+  "summary": "Phase 1b regression testing — Backend unit tests (8/8) + Live integration tests (4/5 pass, 1 infrastructure-level cache-control override). Frontend lazy-loaded routes verified: all 6 target routes render with route-skeleton fallback and NO blank white screens. Login flow works via data-testid selectors. AvatarPicker + persona editor accessible with proper data-testids.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/avatars/obj/{path}",
+        "issue": "Cache-Control response header is 'no-store, no-cache, must-revalidate' at the preview edge, NOT the 'public, max-age=31536000, immutable' set by the FastAPI handler. Direct curl to localhost:8001 returns the correct header — so the code IS correct. The Kubernetes ingress / Cloudflare edge in front of the preview URL is overriding it (CF-Cache-Status: DYNAMIC). Backend code is fine; this is an infra/CDN concern. In production, if the same ingress fronts the app, avatars will not be CDN-cached long-term."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Direct visit to /app/sandbox (no persona id in URL)",
+        "issue": "Navigating to '/app/sandbox' with no persona context redirects to '/' (landing). Not a bug — sandbox needs a persona-id in path. Clicking SPEAK on a library persona correctly opens /app/sandbox/{id} with content rendered.",
+        "affected_selectors": ["nav-sandbox"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase1b_fixes.py",
+    "/app/backend/tests/test_phase1b_live.py",
+    "/app/test_reports/pytest/phase1b.xml",
+    "/app/test_reports/pytest/phase1b_live.xml"
+  ],
+  "action_items": [
+    "OPTIONAL infra check: The /api/avatars/obj/ Cache-Control header is stripped/replaced by the preview ingress. Backend correctly emits 'public, max-age=31536000, immutable' (verified via curl to localhost:8001), but edge returns 'no-store, no-cache, must-revalidate'. If long-lived avatar caching matters in production, verify the prod ingress does NOT override Cache-Control on /api/avatars/obj/ paths. No code change needed on backend."
+  ],
+  "critical_code_review_comments": [
+    "sl_rate_limit.py — clean, well-scoped, thread-safe sliding window; sweep logic prevents unbounded growth. Reset paths (email + IP) correctly wired in auth.py::login lines 277-278.",
+    "sl_routers/avatars.py::serve_objstore_avatar — path traversal check ('..' in path) is present; correctly returns 404 on missing objects. Good.",
+    "sl_services synthesize_stream chunking verified: _split_for_tts respects _OPENAI_TTS_CHUNK_CHARS and long text produces multiple TTS calls. No hard [:4000] truncation remains.",
+    "sl_avatar_storage.materialise_avatar — pass-through for existing URLs prevents redundant re-uploads on save; object-store fail-open to local disk is a correct fallback pattern."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase1b_live.py (new — live integration regression suite)"
+  ],
+  "success_rate": {"backend": "12/13 (92%)", "frontend": "6/6 target routes (100%)"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (login worked)",
+  "seed_data_creation": "One avatar object uploaded during test at /api/avatars/obj/soliloquy/avatars/shared/8e259cfaacf1449dad2ff58d3882a362.png (tiny 70-byte PNG, harmless).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 1b bug fixes verified. Login flow: /auth page has data-testid='auth-mode-toggle' (starts in Register mode; click to switch to Sign In), then use data-testid='auth-email-input', 'auth-password-input', 'auth-submit-btn'. Nav sidebar links carry data-testid='nav-<route>'. Lazy routes emit data-testid='route-skeleton' during chunk load. AvatarPicker at data-testid='avatar-picker' with sub-tabs 'avatar-mode-preset', 'avatar-mode-upload', 'avatar-mode-generate'.",
+  "rca of the issue": "Cache-Control mismatch: backend handler in /app/backend/sl_routers/avatars.py:52 correctly sets 'public, max-age=31536000, immutable'. Direct HTTP to uvicorn on localhost:8001 returns this header (verified). Public preview URL response shows 'no-store, no-cache, must-revalidate' with 'CF-Cache-Status: DYNAMIC' — Cloudflare/K8s ingress is rewriting Cache-Control on API responses. This is infrastructure behavior, not an app code defect."
+}

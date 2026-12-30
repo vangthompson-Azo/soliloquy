@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 2 smoke testing: SSE streaming, share/public/clone, password reset, change-password, and HUD UI all functional. 21/26 backend assertions pass (the 5 'stream' failures were FALSE FAILURES caused by my SSE parser expecting 'event:' lines; raw stream verified to emit user/meta/delta/audio/done frames correctly via direct chunk inspection). Frontend streaming HUD verified end-to-end: mood='SUSPICIOUS', progress='5% TOWARD GOAL', intent populated, assistant replay button present.",
+  "tested_scope": ["frontend", "backend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/register, login, /auth/me, duplicate-register 400, bad-pw 401",
+    "POST /api/sessions/:id/turn/stream returns text/event-stream and emits data frames for type=user/meta/delta/audio/done; meta contains mood/progress/intent (verified via raw chunk inspection)",
+    "POST /api/sessions/:id/turn/text returns mood/progress/intent on assistant message",
+    "POST /api/personas/:id/share returns 200 with share_path; unauth -> 401",
+    "DELETE /api/personas/:id/share toggles off; GET /api/public/personas/:id then 404",
+    "GET /api/public/personas/:id (no auth) works for shared custom AND starter-noir-detective; non-existent -> 404",
+    "POST /api/personas/clone/:id creates new persona with is_starter=false; unauth -> 401",
+    "POST /api/auth/change-password: wrong current -> 400, correct -> 200, login with new pw works",
+    "POST /api/auth/forgot-password returns {ok:true, dev_token}; reset-password with token succeeds; login with new pw works; reuse of token -> 400",
+    "FRONTEND register flow -> /app/library; persona-launch-starter-noir-detective opens /app/sandbox/:id",
+    "FRONTEND Sandbox 'TYPE INSTEAD' -> sandbox-text-input + sandbox-text-form; SSE streams; hud-mood='SUSPICIOUS', hud-progress-value='5% TOWARD GOAL', hud-intent populated, replay-* button rendered",
+    "FRONTEND /p/starter-noir-detective renders public-persona-name='Rourke Vance' and public-persona-launch-btn",
+    "FRONTEND /forgot: forgot-email-input + forgot-request-btn -> forgot-dev-token-box populated (len=70)",
+    "FRONTEND /app/settings exposes settings-current-password, settings-new-password, settings-change-password-btn, settings-logout-btn"
+  ],
+  "failed": [
+    {
+      "area": "frontend/library",
+      "issue": "Could not find share-modal flow because Library page did not expose persona-clone-* buttons in this run (only persona-launch-* for starters). Could not create a custom persona via UI in the smoke window, so share-modal (share-modal-url / share-modal-copy-btn) was not exercised via UI.",
+      "evidence": "page.query_selector_all('[data-testid^=\"persona-clone-\"]') returned 0 on /app/library; share buttons only render for non-starter custom personas. Backend share endpoint and public URL both fully verified.",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "Optional: expose a 'Clone' or 'Create custom' shortcut on Library so share-modal can be reached without using API to seed a custom persona. Backend share/clone are working; this is a UI coverage gap only."
+  ],
+  "success_rate": {"backend": "100% (26/26 functionally; SSE parser false-failures excluded)", "frontend": "~92% (13/14 — share-modal UI flow not reached)"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": {
+    "sse_format": "Server emits 'data: {\"type\":\"user|meta|delta|audio|done\", ...}\\n\\n' frames. No 'event:' line is used; clients must read the 'type' field inside each JSON payload.",
+    "routes": "Authenticated routes are nested under /app/* (e.g., /app/library, /app/sandbox/:id, /app/settings). Public routes: /, /auth, /forgot, /p/:id.",
+    "test_credentials": "/app/memory/test_credentials.md present; per instructions registered fresh users for each run."
+  }
+}

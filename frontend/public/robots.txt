@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /api/sitemap.xml
+
+# Block authed app surfaces from the index — they're behind auth anyway and
+# carry no value for search results.
+Disallow: /app/
+Disallow: /auth
+Disallow: /verify-email
+Disallow: /api/
+
+# Crawl budget hint — be polite, don't hammer
+Crawl-delay: 1
+
+# Static sitemap (compile-time, fixed routes only) and the dynamic one
+# (runtime, includes public marketplace personas + freshness signals).
+Sitemap: https://trysoliloquy.com/sitemap.xml
+Sitemap: https://trysoliloquy.com/api/sitemap.xml

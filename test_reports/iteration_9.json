@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 9 batch (5 new features) verified end-to-end. Backend: 9/9 pytest cases pass — email verification flow (register seeds token+unverified, /auth/verify-email consumes token + rejects reuse + rejects invalid, /auth/resend-verification 60s cool-down enforced and bypass-after-backdate works, already_verified short-circuit returns {ok,already_verified:true}), login rate-limit (10 wrong → 401, 11th → 429 with Retry-After, success login resets per-email counter), Stripe referral coupon (referred user → discounts[]+metadata.referral_discount_applied=1 with no allow_promotion_codes; unreferred user → allow_promotion_codes=true and no discount metadata), and lifespan migration (Application startup complete + 'referral coupon ready: UsJAJ4xd' in backend log, no on_event deprecation). Frontend: 4-image character diamond renders on / with correct z-index stacking (logo=30, fedora/geisha=20, hannah=10) and all 5 testids present. Fresh registration → welcome modal → Hannah 'Sorry in advance' spam modal (title, email, hannah image, resend+dismiss btns all OK), dismiss hides it, reload does NOT bring it back (localStorage gating works). Amber verify-email banner shows after dismissal with email + resend/dismiss buttons. /verify-email?token=invalid renders error-title + error-message testids. Stripe LIVE checkout was inspected via Session.retrieve only — no payment taken.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Spam warning modal", "issues": ["'GOT IT, THANKS HANNAH' button word-wraps into 4 lines because of a narrow fixed width — cosmetic only, not blocking."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter9_email_verify_ratelimit.py",
+    "/app/test_reports/pytest/iter9_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "sl_rate_limit.py is in-process memory — single uvicorn worker is fine, but if backend is ever scaled horizontally the per-email/IP caps will silently divide by N workers and brute-force protection degrades. Document this or move to Redis when scaling.",
+    "/auth/resend-verification returns HTTP 200 even when Resend rejects the send (body {ok:false, message:'Resend (403): ...'}). The success status code masks a real failure — consider 502 when email provider returns non-2xx so the frontend can surface it, OR rely on the {ok:false} flag in the UI explicitly.",
+    "billing.py ensure_referral_coupon() is sync and paginates Stripe Coupon.list inside an async route; for a long coupon list this can briefly block the event loop. Acceptable today (called once at lifespan), but if invoked per-request later wrap in run_in_threadpool.",
+    "auth.py register() returns success even if email_verification_sent_at write fails silently — best-effort design is correct, but log line on Resend 403 doesn't carry user_id, making post-mortem from production logs hard.",
+    "sl_routers/auth.py: VerifyEmailIn.token has min_length=10 — that's looser than the 43-char tokens we mint. Tighten to >=32 to cheaply reject obviously-bogus payloads at validation time."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter9_email_verify_ratelimit.py (new)"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% on diamond + spam modal + verify banner + verify-email page"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (referrer with H3X1R5UX). Fresh users registered per-run as TEST_iter9_*@soliloquy.io.",
+  "seed_data_creation": "Each backend test run creates ~7 fresh users (TEST_iter9_*) + 1 Stripe Checkout Session per coupon test (uncompleted, customer auto-created). UI run creates 1 additional user. All test users prefixed TEST_iter9_ for easy cleanup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression file: /app/backend/tests/test_iter9_email_verify_ratelimit.py. Tests use X-Forwarded-For random IPs per case so per-IP rate-limit bucket doesn't leak between runs. Stripe is LIVE — only Session.retrieve is used (no payment). Backend env STRIPE_API_KEY=sk_live_... is loaded into the test process via the in-file _load_backend_env() helper which OVERRIDES system env (the kube container ships a placeholder STRIPE_API_KEY=sk_test_emergent globally). DB_NAME=test_database. cookietest-001 referral count keeps growing each run.",
+  "rca of the issue": "N/A — all features pass."
+}

@@ -1,0 +1,49 @@
+{
+  "summary": "Phase 1 fix verification — all 4 fixes (empty-library, welcome modal/Hannah, Stripe tier-gated topup discount, mic-meter + audio ducking UI) verified end-to-end. Backend pytest 4/4 green. Frontend Playwright 5/5 green including the critical 'library empty on first login' regression which now shows 7 persona cards immediately post-login without any logout/login cycle.",
+  "tested_scope": ["backend", "frontend", "phase1-batch-fix"],
+  "passed_backend": [
+    "GET /api/billing/me as seeded free user → tier='free', limits.topup_discount == 0.0",
+    "TIER_LIMITS constants direct import: free=0.0, pro=0.0, studio=0.10",
+    "POST /api/auth/register → /auth/me → /personas: returns >=6 starter personas (7 actually — 6 starters + any custom)",
+    "Seed user cookietest-001 login → /auth/me → /personas chain works in single session"
+  ],
+  "passed_frontend": [
+    "PRIMARY REGRESSION FIXED: After login, /app/library shows 7 persona-card-* tiles on FIRST request without logout/login cycle (was empty before fix)",
+    "Welcome modal renders post-login: title 'Welcome, Cookie.', host nameplate has 'HANNAH' + 'Your guide', body copy contains 'I'm Hannah'",
+    "welcome-modal-skip click dismisses modal (modal element disappears from DOM)",
+    "After page reload — welcome modal does NOT reappear (sessionStorage gate honored)",
+    "Sandbox loads at /app/sandbox/:id: mic-meter testid present with mic-meter-label='MIC IDLE', mic-meter-bar element, mic-meter-pct=' 0%'",
+    "Push-to-talk button label reads 'Push to talk' when idle",
+    "Zero console errors across the full flow (login → library → modal dismiss → reload → sandbox)"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Welcome modal nameplate", "issues": ["Host nameplate text content reads '// HANNAHYour guide' (no separator space between 'HANNAH' and 'Your guide' when extracted via text_content because they are sibling <span>s with no whitespace text node). Visually fine — the two pill chips are separated by gap-2 flex. Cosmetic only; tests can match individually."]}
+    ]
+  },
+  "critical_code_review_comments": [
+    "AuthContext.login() now awaits /auth/me after /auth/login to act as a cookie-commit barrier — clean fix for the race. The catch silently tolerates failure but still sets user from /auth/login response, which is the right fallback.",
+    "Library.jsx useEffect keyed on user?.id correctly refetches when AuthProvider resolves the user after mount — covers the second leg of the race.",
+    "WelcomeModal sessionStorage key is per-user (sl_welcome_session_{user.id}) — correct; switching accounts in same tab will show each user's modal once. Good UX.",
+    "billing.py line 95: discount = TIER_LIMITS.get(tier, TIER_LIMITS['free'])['topup_discount'] — defensive fallback to free if a non-canonical tier slips in. Good.",
+    "Sandbox mic-meter is wired to useAudioStream.level — verify ducking by inspecting useAudioStream.startRecording which 'stops AI audio on start'. Not tested live (Playwright cannot grant mic permission) but UI surface is intact and renders without crashes.",
+    "Two FastAPI on_event deprecation warnings still present (from iter 4/5) — non-blocking."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_phase1_fixes.py",
+    "/app/test_reports/pytest/iter7_results.xml"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase1_fixes.py (new — 4 phase-1 regression cases)"
+  ],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100% on all 5 phase-1 flows"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (seeded; from /app/memory/test_credentials.md)",
+  "seed_data_creation": "test_register_me_personas_flow creates one TEST_phase1_<uuid>@soliloquy.io user per run. Not deleted (no admin delete endpoint exposed); negligible drift.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Phase 1 batch fix is fully shipped. Key surfaces: (1) /api/billing/me returns limits.topup_discount via TIER_LIMITS — free/pro=0.0, studio=0.10; only studio gets the 10% top-up discount in checkout. (2) AuthContext.login() awaits /auth/me as a cookie-commit barrier before setUser; Library.jsx refetches personas on user.id change — fixes empty-library race. (3) Welcome modal data-testids: welcome-modal, welcome-modal-host-name (contains 'HANNAH' + 'Your guide' as separate span chips), welcome-modal-title ('Welcome, {first}.'), welcome-modal-skip, welcome-modal-cta, welcome-modal-close. SessionStorage key: sl_welcome_session_{user.id}. (4) Sandbox mic-meter testids: mic-meter, mic-meter-label ('MIC IDLE' when level==0), mic-meter-bar, mic-meter-pct. Push-to-talk button does NOT have a data-testid (sandbox-push-to-talk not present in DOM) — selector is 'button:has-text(\"Push to talk\")'. useAudioStream exposes 'level' 0..1 RMS from AnalyserNode; auto-stops AI audio when startRecording is called (ducking). Tests confirmed no console errors across the full flow.",
+  "rca_of_the_issue": "Empty-library bug: AuthContext.login() previously set user state immediately on POST /auth/login response, but the browser had not yet committed the Set-Cookie header before subsequent /personas fetch fired. The fix adds an awaited /auth/me round-trip after /auth/login, which forces the browser to attach the new cookie and confirms it works for an authed endpoint — guaranteeing /personas will succeed on its first attempt. Combined with Library.jsx useEffect now keyed on [user?.id], the page reliably refetches once the authed user resolves. Verified: 7 persona cards visible on first login attempt with zero workaround."
+}

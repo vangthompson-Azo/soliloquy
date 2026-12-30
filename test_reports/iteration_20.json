@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 20 — Full E2E verification of admin security-posture endpoint + card, TTRPG dice mode (backend + frontend), and SEC-001 prefix lock. Backend: 7/7 new live-integration tests pass + 19/19 pre-existing regression tests still pass (26/26 total). Frontend: admin posture card renders 3 sub-groups (open_hardening, remediated w/ SEC-001/002/003, hard_invariants), toggle collapses/expands correctly. TTRPG dice roller panel renders on ttrpg persona (starter-cheerful-villager) with all 4 fields, roll returns a dice card in transcript (natural, total vs DC, outcome badge). Non-TTRPG persona correctly omits dice panel.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter20_security_posture_ttrpg_live.py",
+    "/app/test_reports/pytest/iter20.xml",
+    "/app/backend/tests/test_phase2_ttrpg.py",
+    "/app/backend/tests/test_security_audit_fixes.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Admin.jsx SecurityPostureCard: default state postureCollapsed=false (expanded on first paint) is a good UX choice — highlights outstanding hardening items without an extra click.",
+    "sl_routers/sessions.py::POST /sessions/{sid}/dice — correctly gates on persona.category == 'ttrpg' before rolling; returns 400 with clear detail on non-TTRPG. Uses secrets.randbelow(20)+1 for crypto-safe RNG. DiceRollIn bounds (DC 5-30, mod -5..+10 per pydantic) enforced by 422.",
+    "sl_routers/avatars.py: SEC-001 prefix lock verified live — /api/avatars/obj/soliloquy/documents/* returns 404 while soliloquy/avatars/* still serves 200.",
+    "Persisted dice message correctly stored with kind='dice' and retrievable via GET /messages — LLM can see the outcome on the next turn."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter20_security_posture_ttrpg_live.py (new — live E2E regression suite for iter-20 features)"
+  ],
+  "success_rate": {"backend": "7/7 new live + 19/19 regression = 26/26 (100%)", "frontend": "3/3 flows verified (admin posture, TTRPG dice, non-TTRPG absence)"},
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (superadmin, studio)",
+  "seed_data_creation": "Two disposable sessions created via /api/sessions during dice endpoint tests (one TTRPG, one non-TTRPG). One 'dice' message persisted on the TTRPG session. Also increments SESSIONS_ALL_TIME counter by ~2-3.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "SecurityPostureCard defaults to EXPANDED (postureCollapsed=false). If verifying testids admin-security-open-hardening/remediated/invariants, do NOT click the toggle first — they're already in DOM on load. Only click toggle to verify collapse behavior. Sandbox routes are /app/sandbox/{sessionId}, not persona-id — navigate by clicking SPEAK on a library persona card. TTRPG personas: starter-cheerful-villager (Brindle Tom) & starter-elf-merchant (Sylvaen Vooris). Non-TTRPG for dice-absence check: starter-cfo-skeptic (Dana Reyes) or starter-angry-customer (Karen Whitfield).",
+  "rca of the issue": "N/A — all tests pass, no bugs found."
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#0a0a0a"/>
+  <rect x="0" y="0" width="200" height="200" fill="none" stroke="#C77DFF22" stroke-width="2"/>
+  <path d="M30,100 Q100,30 170,100 Q100,170 30,100 Z" fill="none" stroke="#C77DFF" stroke-width="6"/><circle cx="100" cy="100" r="14" fill="#C77DFF"/>
+  <text x="100" y="190" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#555" letter-spacing="2">SL-05</text>
+</svg>

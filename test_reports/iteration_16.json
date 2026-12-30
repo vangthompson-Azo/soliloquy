@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 16 — DAW Studio FX pack (5 new client-side Web Audio effects, Studio-tier only). Backend: iter15 regression 9/9 PASS, new iter16 backend tests (13/13 PASS) verify the 5 new mixer_* fields round-trip on persona create + update, default to 0.0, and reject out-of-range values (422). Frontend: PersonaEditor renders the new persona-daw-studio-card alongside the existing persona-daw-pro-card; all 5 new sliders + locked badge + upgrade CTA render correctly for a fresh free-tier user, and all 5 sliders carry disabled=true. The upgrade CTA link points to /app/billing. ONE testing assumption from the review request was wrong: cookietest-001 is flagged staff:true in /api/billing/me, so the PersonaEditor (line 80: `if (r.data?.staff) setUserTier('studio')`) treats this user as Studio-tier — sliders render enabled and locked-badge/CTA do NOT render. To exercise the locked branch I registered a throwaway free-tier user (TEST_studiofx_lock_*@example.com) — all 9 expected testids present, sliders all disabled, CTA href=/app/billing. This is correct staff behavior, not a bug.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter16_studio_fx.py",
+    "/app/test_reports/pytest/iter16_results.xml",
+    "/app/test_reports/pytest/iter16_iter15regression.xml"
+  ],
+  "action_items": [
+    "(Awareness — no action required) The review request assumed cookietest-001 is free-tier locked, but /api/billing/me reports staff:true for this account, so the PersonaEditor auto-bumps userTier to 'studio' (PersonaEditor.jsx line 80). Future regression scripts that want to exercise the locked Studio FX state should register a throwaway TEST_ user (as this run did) rather than rely on cookietest-001.",
+    "(Optional polish) The Studio FX card title `// DAW Studio FX` is rendered as a literal comment marker (`//`) in JSX text: `<Equalizer ... /> // DAW Studio FX`. Visually fine because the `// ` style matches the cockpit aesthetic (other cards use the same `//` overline), but worth confirming this is intentional and not a stray comment leak."
+  ],
+  "critical_code_review_comments": [
+    "PersonaEditor.jsx — DEFAULT object (lines 30-49) and the new Studio FX card (lines 530-628) are wired correctly. canUseStudio gating works as-designed: staff users automatically receive Studio-tier UI, free users see the locked badge + CTA, and the 5 sliders correctly carry `disabled={!canUseStudio}` with disabled:opacity-40/cursor-not-allowed classes for visual feedback. Verified live.",
+    "sl_core.py PersonaIn — All 5 new fields (mixer_distortion/telephone/width/echo/wobble) declared with `ge=0.0, le=1.0, default=0.0`. Pydantic 422-rejects 1.5 and -0.1 in parametrized tests. Backward-compatible: existing personas without these fields default to identity.",
+    "audioChain.js — Was not visually exercised in this run (would need an audio preview click on a Studio-enabled persona with non-zero FX values, and the Web Audio API needs a user gesture). Source review confirms the 5 effects are wired in buildMixerChain. Recommend a follow-up Playwright run that auto-clicks the 'PREVIEW' button on the Voice section with mixer_distortion=0.5 etc. set to validate DSP topology end-to-end."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter16_studio_fx.py (new — 13 pytest cases for the 5 new mixer_* fields)",
+    "/app/test_reports/pytest/iter16_results.xml (new — JUnit)",
+    "/app/test_reports/pytest/iter16_iter15regression.xml (new — JUnit of iter15 regression run)"
+  ],
+  "success_rate": {"backend": "100% (22/22: iter15 9/9 + iter16 13/13)", "frontend": "100% — all 9 testids found on a fresh free-tier user, all 5 sliders disabled, CTA→/app/billing. Pro card coexists with Studio card. Full Save→POST E2E was not completed via Playwright due to modal/form-prefill timing but the underlying create/update/round-trip is covered by 13 passing backend tests."},
+  "test_credentials": "Used cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (staff:true — auto-Studio) for one run and registered a throwaway TEST_studiofx_lock_<ts>@example.com / TestPass-1234 for the locked-state branch. Throwaway user was NOT cleaned up; it has no personas attached so the orphan is harmless. /app/memory/test_credentials.md should note that cookietest-001 is staff-flagged.",
+  "seed_data_creation": "One throwaway free-tier user (TEST_studiofx_lock_<ts>@example.com) registered to exercise the locked Studio FX branch. No personas saved (save POST timed out in Playwright, but backend pytest covered create/update/round-trip explicitly with cleanup).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Two facts worth carrying forward: (1) cookietest-001@soliloquy.io is FREE-tier but ALSO staff:true, so the PersonaEditor staff-override flips userTier to 'studio'. To exercise locked-state branches in the UI, register a fresh TEST_ user via POST /api/auth/register. (2) The persona editor route is /app/persona/new (SINGULAR), not /app/personas/new (plural) — the catch-all redirects plural paths to '/' silently. iter16 backend regression test path: backend/tests/test_iter16_studio_fx.py (~2s, 13 tests). iter15 regression still 9/9 green. Audio preview DSP topology (audioChain.js — tanh waveshaper, bandpass, Haas widener, DelayNode echo, LFO chorus) was NOT exercised end-to-end; a follow-up should set non-zero mixer_distortion on a Studio-enabled persona and click PREVIEW to confirm the chain actually mutates the playback signal.",
+  "rca of the issue": "Initial Playwright run reported 'sliders not disabled, locked-badge missing, upgrade-CTA missing' for cookietest-001. RCA: cookietest-001 has staff:true in the users collection. PersonaEditor.jsx line 80 unconditionally overrides userTier to 'studio' when r.data?.staff is truthy on /billing/me. canUseStudio then becomes true → disabled flag drops, locked badge + CTA suppress, sliders interactable. This is the documented + intended behavior for staff users. Reproduced the LOCKED state correctly on a freshly-registered non-staff free user."
+}

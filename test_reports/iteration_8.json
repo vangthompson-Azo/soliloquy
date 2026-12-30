@@ -1,0 +1,37 @@
+{
+  "summary": "Phase 2 Refer-a-Friend tests passed end-to-end. 7/7 backend tests green (shape, auth-gating, no-ref regression, invalid-code silent ignore, valid-ref linking + bonus, case-insensitive code, free-tier topup_discount=0.0). Frontend verified: /auth?mode=register&ref=H3X1R5UX shows referral-banner with uppercase code, registration toast reads 'Account created — +30 bonus turns from H3X1R5UX', Landing /?ref=H3X1R5UX forwards ref through nav-register-link, landing-cta-btn, hero-cta-secondary, footer-cta. Settings (/app/settings) renders the Refer-a-Friend card with code=H3X1R5UX, share_url=https://trysoliloquy.com/?ref=H3X1R5UX, count=4, +120 TURNS, and both copy buttons. Phase 1 regressions all hold: login OK, library has 7 starter personas, welcome modal shows HANNAH nameplate.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase2_referral.py",
+    "/app/test_reports/pytest/iter8_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "auth.py: when referrer is found, doc.referred_by is set but referrer's referrals_count is incremented via $inc on the user doc. account.py /account/referral reads referrals_count from db.referrals collection (count_documents) for referrals_count but reads user['referrals_count'] for total_bonus_earned. These should agree — currently they do because each successful link both inserts a referrals row AND increments user.referrals_count, but if one side fails the two metrics will silently diverge. Consider computing both from the same source (db.referrals) for consistency.",
+    "auth.py: when the referrer-side bonus write fails (inside the wrapping try/except), the friend still gets +30 topup_turns and a $5+ bonus is silently lost on the referrer side with only a log line. Acceptable but worth a metric/alert.",
+    "sl_core.py REFERRAL_BONUS_TURNS=30 is hard-coded; consider env-var override for promo experiments.",
+    "Email send is best-effort (try/except around send_referral_notification_email) — good, but the failure log doesn't include the friend_user_id, making post-mortem harder."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase2_referral.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (7/7)",
+    "frontend": "100% on referral surfaces + Phase 1 regressions"
+  },
+  "test_credentials": "cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (referrer with code H3X1R5UX). Friends registered fresh per run with TEST_phase2_* / TEST_p2ui_* emails.",
+  "seed_data_creation": "Each backend run creates 3 fresh users (no-ref, invalid-ref, valid-ref + lowercase-ref). UI test created 1 additional user. All prefixed TEST_ for cleanup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 2 referral is fully verified. /app/backend/tests/test_phase2_referral.py is the regression file. Sandbox mic-meter testid lives inside an active session route (/app/sandbox/:sessionId) — direct /app/sandbox doesn't render it. The cookietest-001 user has referral_code H3X1R5UX and accumulates referrals_count over each test run (was 4 at end of this iteration).",
+  "rca of the issue": "N/A — no functional bugs found."
+}

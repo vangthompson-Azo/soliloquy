@@ -1,0 +1,42 @@
+{
+  "summary": "Iter11 testing complete: avatar materialisation, mixer fields, admin gating, ban flow, role hierarchy, /auth/me extension, admin UI + persona editor. 15/15 backend pytests pass. Frontend admin page renders with all 11 testids + 5 metric tiles. Persona editor mixer card + voice gender filter + Studio-gated voices all working. nav-admin correctly gated by role. No critical bugs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter11_admin_avatars_mixer.py",
+    "/app/test_reports/pytest/iter11_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Iter10 carryover: api.js 401 interceptor still bounces anonymous /legal/* visitors to /auth — not in iter11 scope but unresolved.",
+    "(Nice-to-have) Admin search returns by display_name OR email; consider also searching by user id substring for moderator workflows."
+  ],
+  "critical_code_review_comments": [
+    "sl_avatar_storage.materialise_avatar: clean implementation with 8 MB cap, idempotent on already-served URLs, and graceful fallback to empty string on malformed data — safe against base64 garbage.",
+    "admin.py _USER_PROJECTION strips password_hash + reset_token + stripe_* + email_verification_token at the Mongo projection layer AND _safe() re-scrubs after — defense in depth, good pattern.",
+    "get_current_user re-reads the user doc on every request and 403s if banned=true. This is correct live-revocation behaviour but DOES add a Mongo round trip per authed request — fine at current scale but worth caching with a short TTL if QPS climbs.",
+    "Ban policy is layered: superadmin cannot be banned (sl_routers/admin.py:152-153), admin can only ban regular users (admin.py:154-155), only superadmin can grant/revoke admin (require_superadmin dep). All three rules verified end-to-end via pytest.",
+    "_audit() catches all exceptions and only logs — this means moderation actions ALWAYS succeed even if the audit row write fails. Acceptable tradeoff (no business reason to block bans on audit failure), but should be monitored in prod logs.",
+    "PersonaIn.mixer_* fields use Pydantic ge/le constraints — out-of-range values return 422 cleanly (verified for pitch=20, reverb=1.5, volume=3.0).",
+    "Personas list response confirmed at 1.5KB for 6 starter personas (previously could balloon to MBs with embedded base64 avatars) — the bug fix is effective."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter11_admin_avatars_mixer.py (new — 15 pytests)"
+  ],
+  "success_rate": {
+    "backend": "100% (15/15)",
+    "frontend": "100% (admin page + persona editor + nav gating all verified)"
+  },
+  "test_credentials": "Superadmin: cookietest-001@soliloquy.io / REPLACE_WITH_TEST_PASSWORD (role=superadmin verified). Fresh TEST_iter11_* users created during pytest run (left in DB; no delete user endpoint).",
+  "seed_data_creation": "Pytest run created ~6 fresh users prefixed TEST_iter11_ for ban-flow + role-hierarchy + nav-gating tests. One was promoted to admin then revoked. One remains banned (re-banned after the explicit unban for the admin-ban-admin test). The cycle of these is documented in test_iter11_admin_avatars_mixer.py.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All iter11 contracts verified end-to-end. Avatar materialisation: data: URLs converted to /api/uploads/avatars/<uuid>.png served as image/png; idempotent for already-served URLs; covers POST/PUT personas + PUT account/avatar. Mixer fields: pitch/reverb/volume round-trip via PersonaOut with Pydantic range validation (422 on out-of-range). Admin: 401 for anon, 403 for plain users, 200 for superadmin; sensitive fields stripped (password_hash + reset_token + stripe_* + email_verification_token). Ban flow: ban→/auth/me 403 + login 403; unban→login 200; audit log has actor_email + target_email + action + ts + reason. Role hierarchy: superadmin cannot be banned/revoked; admin can ban regular users only; only superadmin can grant/revoke admin. /auth/me, /auth/login, /auth/register all return role + banned. Frontend: nav-admin gated by user.role ∈ {admin,superadmin}; admin page has all 11 testids; persona editor has 4-chip gender filter + 4-slider mixer card + Studio-gated Ballad/Verse with 🔒; old persona-speed-slider testid removed.",
+  "rca of the issue": "No bugs to RCA — all features work as designed."
+}

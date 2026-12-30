@@ -1,0 +1,115 @@
+{
+  "theme": "Dark",
+  "archetype": "Archetype 4 (Swiss & High-Contrast) + Archetype 2 (Performance Pro) Hybrid",
+  "domain_context": "Voice-to-voice simulation engine for voice actors, TTRPG, and corporate training. The app must feel like a futuristic, high-end audio engineering cockpit/studio.",
+  "typography": {
+    "headings": {
+      "family": "Cabinet Grotesk, sans-serif",
+      "weights": ["300", "900"],
+      "usage": "Use tight letter spacing (tracking-tighter) for massive impact. H1 max text-5xl. Radical weight contrast."
+    },
+    "body": {
+      "family": "JetBrains Mono, monospace",
+      "weights": ["400", "500"],
+      "usage": "All UI elements, paragraphs, forms, and data points. Gives the 'cockpit' technical feel."
+    },
+    "accents": {
+      "family": "JetBrains Mono, monospace",
+      "usage": "Overlines, labels, small text. MUST be uppercase + wide spacing (tracking-[0.2em])."
+    },
+    "notes": "Main agent MUST import these fonts from Fontshare (Cabinet Grotesk) and Google Fonts (JetBrains Mono)."
+  },
+  "colors": {
+    "background": {
+      "base": "#050505",
+      "surface": "#0A0A0A",
+      "surface_hover": "#141414"
+    },
+    "text": {
+      "primary": "#F0F0F0",
+      "secondary": "#A0A0A0",
+      "muted": "#555555"
+    },
+    "brand_accents": {
+      "primary": "#F0F0F0",
+      "recording_red": "#FF3B30",
+      "playing_cyan": "#00E5FF",
+      "warning_yellow": "#FFCC00"
+    },
+    "borders": {
+      "default": "#222222",
+      "focus": "#555555"
+    }
+  },
+  "layout": {
+    "marketing_grid": "MODE A: 'Tetris' Grid. Base grid-cols-1 md:grid-cols-12 with wide gap-8. Highly asymmetrical. Do not center everything. Span logic: mix col-span-8 and col-span-4.",
+    "app_grid": "MODE B: 'Control Room' Grid. Base grid-cols-1 md:grid-cols-12. Tight gap-1 or gap-4. Every pixel must be utilized with h-full. No jagged bottoms.",
+    "spacing": "Generous on marketing (p-12 to p-32). Dense and compact inside app widgets (p-4 or p-6). Container text padding is critical to avoid border collisions.",
+    "corners": "Sharp edges. Use rounded-none or max rounded-sm (2px) to maintain the technical cockpit look."
+  },
+  "surfaces_and_visuals": {
+    "cards": "Flat background (#0A0A0A), 1px solid border (#222222), NO shadow. Hover state: subtle border color lighten, NO lift.",
+    "glassmorphism": "AVOID entirely. Use solid colors. This is a technical cockpit; data clarity is paramount and glassmorphism refracts focus.",
+    "textures": "Add subtle CRT/Terminal scanlines (CSS repeating-linear-gradient overlay) or soft noise grain to the base background (#050505)."
+  },
+  "components_strategy": {
+    "buttons": "Square edges, high contrast. Primary: bg-[#F0F0F0] text-[#050505]. Secondary: bg-transparent border border-[#222222] text-[#F0F0F0] hover:bg-[#141414].",
+    "inputs": "Shadcn based but Heavily customized. Square edges, bg-[#0A0A0A] border-[#222222] focus:border-[#555555] focus:ring-0. Use JetBrains Mono font inside.",
+    "audio_visualizer": "Massive central component for the Sandbox. Use HTML/Tailwind divs with Framer Motion for staggered height animations based on simulated audio data. Color: playing_cyan when AI speaks, recording_red when user speaks.",
+    "sliders": "Used for Settings (mic level, playback speed). Linear, technical style, hard edges.",
+    "tags_badges": "Square, monochrome or contextual colors. Overline typography (uppercase, wide tracking)."
+  },
+  "media": {
+    "hero_background": {
+      "url": "https://images.pexels.com/photos/4829745/pexels-photo-4829745.jpeg",
+      "description": "Abstract metallic textures in black and white. Use with low opacity (10-20% max) behind the landing page hero section. Overlay with bg-black/80."
+    },
+    "dashboard_texture": {
+      "url": "https://images.pexels.com/photos/27141311/pexels-photo-27141311.jpeg",
+      "description": "Digital interface display. Use as a heavily darkened background element in the 'Settings' or 'Library' empty states."
+    },
+    "persona_avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1580046939256-c377c5b099f1",
+        "description": "Cyberpunk woman portrait. Use for Persona thumbnail in library."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1723109540955-f5da6d62111b",
+        "description": "Cyberpunk green-haired character portrait. Use for Persona thumbnail in library."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1771515220841-2dfbfe80e9e2",
+        "description": "Chrome robot portrait. Use for TTRPG/AI Persona thumbnail."
+      },
+      {
+        "url": "https://images.pexels.com/photos/36064312/pexels-photo-36064312.jpeg",
+        "description": "Cyberpunk man portrait. Use for Voice Actor target persona thumbnail."
+      }
+    ],
+    "marketing_images": [
+      {
+        "url": "https://images.pexels.com/photos/10933688/pexels-photo-10933688.jpeg",
+        "description": "Professional microphone in dark studio. Use in the marketing landing page to visually represent the 'Voice Actors' and 'Audio' domains."
+      }
+    ]
+  },
+  "animations": {
+    "hover_states": "Hard transitions or extremely fast (0.1s ease). No bouncy animations. The interface should feel instant.",
+    "data_streams": "Real-time transcript should appear with a typewriter effect or simple fade-in. Use react-fast-marquee for flowing technical/background data."
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "installation": "yarn add @phosphor-icons/react",
+    "usage": "Use Duotone or Regular weights. Technical, sharp, unopinionated."
+  },
+  "instructions_to_main_agent": [
+    "Build the UI focusing heavily on the 'Cockpit / Control Room' aesthetic. Everything must feel like a high-end professional audio engineering tool.",
+    "Do NOT use 'Inter', 'Roboto', or generic rounded corners anywhere. Stick strictly to Cabinet Grotesk for headings and JetBrains Mono for UI/Body.",
+    "The Live Sandbox screen is the hero feature: It needs a massive, responsive-looking audio waveform visualizer in the center. Use Framer Motion to animate vertical bars if real audio data isn't available.",
+    "Use a strict monochrome palette for 95% of the UI. Reserve Signal Red (#FF3B30) specifically for recording/active mic states, and Cyan (#00E5FF) for AI speaking states.",
+    "Implement pure dark mode (#050505 base, #0A0A0A surface, #222222 borders). No light mode toggle is needed as this is a performance cockpit.",
+    "All interactive and key informational elements MUST have explicit data-testid attributes for testing.",
+    "Do not use generic Shadcn cards without stripping out their border-radius and default shadows. Override to rounded-none and 1px solid #222222 border.",
+    "For the marketing page, use the 'Tetris' grid (asymmetrical, large headings, heavy contrast). For the app/dashboard, use the 'Control Room' grid (dense, border-collapsed items, dashboard layout)."
+  ]
+}

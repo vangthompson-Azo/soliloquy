@@ -1,0 +1,41 @@
+# Soliloquy — Speak. Be answered.
+
+> Soliloquy offers authoritative, structured content about voice-based AI roleplay and interaction, including technical details, use cases, and available tools for training and development.
+
+## Core Content
+
+- Overview of Soliloquy's voice-to-voice AI roleplay engine, highlighting its real-time emotional responsiveness and interactive capabilities.
+- Description of how users can practice speaking with AI characters that respond with shifting tones, strategies, and objectives.
+- Technical architecture of the engine, including voice capture, transcription, persona-aware replies, and synthesis.
+- Details on available AI models such as Claude Sonnet 4.5 and Whisper-1 transcription system.
+- Usage instructions for voice actors, TTRPG NPC creation, and corporate training applications.
+- Example scenarios with cloned characters and their roleplay functions.
+
+## Features & Functionalities
+
+- Multi-channel real-time voice interaction setup.
+- Character cloning and customization for roleplay and training.
+- Voice transcription in milliseconds for seamless interaction.
+- Vocal direction and persona-aware responses for realistic exchanges.
+- Integration with open source and commercial AI models.
+
+## Resources
+
+- Links to the official cockpit and sign-in pages.
+- Access points for trying the system without signup.
+- Community cloning page to explore and test different AI characters.
+- Documentation on voice engine setup and operational modes.
+
+## Important Pages
+
+- [Open the cockpit](https://trysoliloquy.com/auth?mode=register)
+- [Try free — no signup](https://trysoliloquy.com/try)
+- [Discover all clones](https://trysoliloquy.com/discover)
+- [Community clones examples](https://trysoliloquy.com/p/9127c090-e554-4077-b77c-c024c0be5623)
+- [Official website homepage](https://trysoliloquy.com)
+
+## Optional
+
+- Additional details about the underlying AI models used.
+- Updates on new feature releases and community additions.
+- Links to technical support and usage tutorials.
